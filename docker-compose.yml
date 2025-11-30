@@ -1,0 +1,137 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:14-alpine
+    container_name: suivi_commandes_db
+    restart: unless-stopped
+
+    environment:
+      # Variables d'environnement depuis le fichier .env
+      POSTGRES_DB: ${POSTGRES_DB:-suivi_commande}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_INITDB_ARGS: ${POSTGRES_INITDB_ARGS:--E UTF8 --lc-collate=fr_FR.UTF-8 --lc-ctype=fr_FR.UTF-8}
+      TZ: ${TZ:-Europe/Paris}
+
+    ports:
+      # Port exposé (modifiable via .env)
+      - "${POSTGRES_PORT:-5432}:5432"
+
+    volumes:
+      # Données persistantes
+      - postgres_data:/var/lib/postgresql/data
+
+      # Scripts d'initialisation
+      - ./database/01_create_schema.sql:/docker-entrypoint-initdb.d/01_create_schema.sql:ro
+      - ./database/02_create_tables_reference.sql:/docker-entrypoint-initdb.d/02_create_tables_reference.sql:ro
+      - ./database/03_create_tables_transactions.sql:/docker-entrypoint-initdb.d/03_create_tables_transactions.sql:ro
+      - ./database/04_create_tables_communication.sql:/docker-entrypoint-initdb.d/04_create_tables_communication.sql:ro
+      - ./database/05_create_indexes.sql:/docker-entrypoint-initdb.d/05_create_indexes.sql:ro
+      - ./database/06_create_views.sql:/docker-entrypoint-initdb.d/06_create_views.sql:ro
+
+      # Scripts de seed (commentés par défaut pour production)
+      # - ./database/07_seed_suppliers.sql:/docker-entrypoint-initdb.d/07_seed_suppliers.sql:ro
+      # - ./database/08_seed_test_data.sql:/docker-entrypoint-initdb.d/08_seed_test_data.sql:ro
+
+      # Configuration PostgreSQL personnalisée
+      - ./config/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+
+      # Backups
+      - ./backups:/backups
+
+    command: postgres -c config_file=/etc/postgresql/postgresql.conf
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-suivi_commande}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+    networks:
+      - suivi_commandes_network
+
+    labels:
+      com.suivi_commandes.description: "PostgreSQL database for supplier order tracking system"
+      com.suivi_commandes.service: "database"
+
+  # Service de backup automatique (optionnel)
+  backup:
+    image: postgres:14-alpine
+    container_name: suivi_commandes_backup
+    restart: "no"
+
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-suivi_commande}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
+
+    volumes:
+      - ./backups:/backups
+      - ./scripts/backup.sh:/backup.sh:ro
+
+    entrypoint: /bin/sh
+    command: -c "echo 'Backup container ready. Run: docker-compose run backup /backup.sh'"
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    networks:
+      - suivi_commandes_network
+
+    labels:
+      com.suivi_commandes.description: "Backup service for database"
+      com.suivi_commandes.service: "backup"
+
+  # PgAdmin (outil d'administration web - optionnel, à désactiver en production)
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: suivi_commandes_pgadmin
+    restart: unless-stopped
+
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@suivi-commandes.local}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD}
+      PGADMIN_CONFIG_SERVER_MODE: 'False'
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: 'True'
+
+    ports:
+      - "${PGADMIN_PORT:-5050}:80"
+
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+      - ./config/pgadmin-servers.json:/pgadmin4/servers.json:ro
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    networks:
+      - suivi_commandes_network
+
+    labels:
+      com.suivi_commandes.description: "PgAdmin web interface"
+      com.suivi_commandes.service: "admin"
+
+    profiles:
+      - admin  # Utiliser --profile admin pour activer ce service
+
+volumes:
+  postgres_data:
+    driver: local
+    labels:
+      com.suivi_commandes.description: "PostgreSQL data volume"
+
+  pgadmin_data:
+    driver: local
+    labels:
+      com.suivi_commandes.description: "PgAdmin data volume"
+
+networks:
+  suivi_commandes_network:
+    driver: bridge
+    labels:
+      com.suivi_commandes.description: "Network for supplier order tracking system"

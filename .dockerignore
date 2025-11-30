@@ -1,0 +1,39 @@
+# Git
+.git
+.gitignore
+.gitattributes
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Backups
+backups/
+*.dump
+*.sql.gz
+*.tar.gz
+
+# Logs
+logs/
+*.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Documentation (déjà copiée dans l'image si nécessaire)
+*.md
+!database/README.md
+
+# Temporary files
+tmp/
+temp/
+*.tmp

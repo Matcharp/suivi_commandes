@@ -1,0 +1,48 @@
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Backups
+backups/
+*.dump
+*.sql.gz
+*.tar.gz
+*.backup
+
+# Logs
+logs/
+*.log
+
+# PostgreSQL data
+postgres_data/
+pgadmin_data/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+*.temp
+
+# Secrets
+secrets/
+*.key
+*.crt
+*.pem
+
+# Docker volumes
+volumes/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini

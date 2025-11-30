@@ -1,0 +1,14 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "Suivi Commandes - Production",
+      "Group": "Servers",
+      "Host": "postgres",
+      "Port": 5432,
+      "MaintenanceDB": "suivi_commande",
+      "Username": "postgres",
+      "SSLMode": "prefer",
+      "Comment": "Base de données de production - Système de Suivi des Commandes Fournisseurs"
+    }
+  }
+}
