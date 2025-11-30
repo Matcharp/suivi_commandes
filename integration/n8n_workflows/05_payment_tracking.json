@@ -1,0 +1,330 @@
+{
+  "name": "05 - Suivi des Paiements",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * *"
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "Schedule Daily 9AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [250, 400],
+      "notes": "Exécution quotidienne à 9h du matin"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT \n  invoice_id,\n  invoice_number,\n  invoice_date,\n  due_date,\n  supplier_name,\n  total_ttc,\n  payment_status,\n  EXTRACT(DAY FROM due_date - CURRENT_DATE) as days_until_due\nFROM v_invoice_payment_status\nWHERE payment_status = 'OPEN'\n  AND due_date BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '3 days'\nORDER BY due_date, total_ttc DESC",
+        "additionalFields": {}
+      },
+      "id": "query-invoices-due-soon",
+      "name": "Get Invoices Due Soon",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [450, 300],
+      "credentials": {
+        "postgres": {
+          "id": "1",
+          "name": "PostgreSQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ $input.all().length }}",
+              "operation": "larger",
+              "value2": 0
+            }
+          ]
+        }
+      },
+      "id": "check-invoices-due-soon",
+      "name": "Due Soon Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Formater le rappel de paiement imminent\nconst invoices = $input.all();\n\nif (invoices.length === 0) {\n  return { json: { has_invoices: false } };\n}\n\n// Grouper par échéance\nconst by_due_date = {};\ninvoices.forEach(item => {\n  const inv = item.json;\n  const due_date = inv.due_date;\n  if (!by_due_date[due_date]) {\n    by_due_date[due_date] = [];\n  }\n  by_due_date[due_date].push(inv);\n});\n\n// Construire le rapport\nconst report_parts = [];\nlet total_amount = 0;\n\nObject.keys(by_due_date).sort().forEach(due_date => {\n  const invs = by_due_date[due_date];\n  const days = invs[0].days_until_due;\n  const amount = invs.reduce((sum, inv) => sum + inv.total_ttc, 0);\n  total_amount += amount;\n  \n  let urgency = '⚠️';\n  if (days === 0) urgency = '🔴';\n  if (days === 1) urgency = '🟠';\n  \n  report_parts.push(`${urgency} Échéance ${due_date} (J${days >= 0 ? '+' + days : days})`);\n  report_parts.push(`   Montant total: ${amount.toFixed(2)}€`);\n  report_parts.push(`   Factures:`);\n  \n  invs.forEach(inv => {\n    report_parts.push(`      - ${inv.invoice_number} (${inv.supplier_name}): ${inv.total_ttc.toFixed(2)}€`);\n  });\n  report_parts.push('');\n});\n\nconst summary = `💰 ${invoices.length} facture(s) à échéance proche\\nMontant total: ${total_amount.toFixed(2)}€`;\n\nreturn {\n  json: {\n    has_invoices: true,\n    nb_invoices: invoices.length,\n    total_amount: total_amount,\n    summary: summary,\n    report: report_parts.join('\\n'),\n    full_report: summary + '\\n\\n' + report_parts.join('\\n')\n  }\n};"
+      },
+      "id": "format-payment-reminder",
+      "name": "Format Payment Reminder",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [850, 200]
+    },
+    {
+      "parameters": {
+        "fromEmail": "noreply@votreentreprise.com",
+        "toEmail": "comptabilite@votreentreprise.com",
+        "subject": "💰 Rappel Paiements - Échéances à 3 jours",
+        "text": "Bonjour,\n\nLes factures suivantes arrivent à échéance dans les 3 prochains jours:\n\n{{ $json.full_report }}\n\n⚠️ Merci de vérifier que les paiements sont programmés.\n\nCordialement,\nSystème de Suivi des Commandes",
+        "options": {}
+      },
+      "id": "send-payment-reminder",
+      "name": "Send Payment Reminder",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [1050, 200],
+      "credentials": {
+        "smtp": {
+          "id": "2",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT \n  invoice_id,\n  invoice_number,\n  invoice_date,\n  due_date,\n  supplier_name,\n  total_ttc,\n  payment_status,\n  EXTRACT(DAY FROM CURRENT_DATE - due_date) as days_overdue\nFROM v_invoice_payment_status\nWHERE payment_status = 'OVERDUE'\nORDER BY days_overdue DESC, total_ttc DESC",
+        "additionalFields": {}
+      },
+      "id": "query-overdue-invoices",
+      "name": "Get Overdue Invoices",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [450, 500],
+      "credentials": {
+        "postgres": {
+          "id": "1",
+          "name": "PostgreSQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ $input.all().length }}",
+              "operation": "larger",
+              "value2": 0
+            }
+          ]
+        }
+      },
+      "id": "check-overdue-invoices",
+      "name": "Overdue Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [650, 500]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Formater l'alerte de retard de paiement\nconst invoices = $input.all();\n\nif (invoices.length === 0) {\n  return { json: { has_invoices: false } };\n}\n\n// Grouper par niveau d'urgence\nconst critical = []; // > 30 jours\nconst high = [];     // 15-30 jours\nconst medium = [];   // 7-14 jours\nconst low = [];      // 1-6 jours\n\ninvoices.forEach(item => {\n  const inv = item.json;\n  if (inv.days_overdue > 30) critical.push(inv);\n  else if (inv.days_overdue >= 15) high.push(inv);\n  else if (inv.days_overdue >= 7) medium.push(inv);\n  else low.push(inv);\n});\n\nconst format_group = (invs, emoji, label) => {\n  if (invs.length === 0) return '';\n  \n  const amount = invs.reduce((sum, inv) => sum + inv.total_ttc, 0);\n  let lines = [`${emoji} ${label} (${invs.length} facture(s), ${amount.toFixed(2)}€)`];\n  \n  invs.forEach(inv => {\n    lines.push(`   - ${inv.invoice_number} (${inv.supplier_name}): ${inv.total_ttc.toFixed(2)}€ - ${inv.days_overdue} jours`);\n  });\n  \n  return lines.join('\\n');\n};\n\nconst report_parts = [];\n\nif (critical.length > 0) report_parts.push(format_group(critical, '🚨', 'CRITIQUE - Plus de 30 jours'));\nif (high.length > 0) report_parts.push(format_group(high, '🔴', 'URGENT - 15 à 30 jours'));\nif (medium.length > 0) report_parts.push(format_group(medium, '🟠', 'ATTENTION - 7 à 14 jours'));\nif (low.length > 0) report_parts.push(format_group(low, '🟡', 'À surveiller - 1 à 6 jours'));\n\nconst total_amount = invoices.reduce((sum, item) => sum + item.json.total_ttc, 0);\nconst summary = `🚨 ${invoices.length} FACTURE(S) EN RETARD\\nMontant total: ${total_amount.toFixed(2)}€`;\n\nreturn {\n  json: {\n    has_invoices: true,\n    nb_invoices: invoices.length,\n    total_amount: total_amount,\n    critical_count: critical.length,\n    high_count: high.length,\n    medium_count: medium.length,\n    low_count: low.length,\n    summary: summary,\n    report: report_parts.join('\\n\\n'),\n    full_report: summary + '\\n\\n' + report_parts.join('\\n\\n')\n  }\n};"
+      },
+      "id": "format-overdue-alert",
+      "name": "Format Overdue Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [850, 400]
+    },
+    {
+      "parameters": {
+        "fromEmail": "noreply@votreentreprise.com",
+        "toEmail": "comptabilite@votreentreprise.com,direction@votreentreprise.com",
+        "subject": "🚨 ALERTE - Factures en Retard de Paiement",
+        "text": "Bonjour,\n\n⚠️ ATTENTION: Des factures sont en retard de paiement.\n\n{{ $json.full_report }}\n\n🚨 ACTION REQUISE:\n{{ $json.critical_count > 0 ? '- ' + $json.critical_count + ' facture(s) en retard critique (>30j) - TRAITER EN URGENCE' : '' }}\n{{ $json.high_count > 0 ? '- ' + $json.high_count + ' facture(s) en retard urgent (15-30j)' : '' }}\n\nMerci de régulariser ces paiements au plus vite pour éviter:\n- Pénalités de retard\n- Détérioration des relations fournisseurs\n- Blocage de futures commandes\n\nCordialement,\nSystème de Suivi des Commandes",
+        "options": {
+          "priority": "high"
+        }
+      },
+      "id": "send-overdue-alert",
+      "name": "Send Overdue Alert",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [1050, 400],
+      "credentials": {
+        "smtp": {
+          "id": "2",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT \n  payment_status,\n  COUNT(*) as nb_invoices,\n  SUM(total_ttc) as total_amount\nFROM v_invoice_payment_status\nGROUP BY payment_status\nORDER BY payment_status",
+        "additionalFields": {}
+      },
+      "id": "query-payment-stats",
+      "name": "Get Payment Statistics",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [450, 700],
+      "credentials": {
+        "postgres": {
+          "id": "1",
+          "name": "PostgreSQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Consolider les statistiques de paiement\nconst stats = $input.all();\nconst dueSoon = $('Format Payment Reminder').item?.json || { has_invoices: false };\nconst overdue = $('Format Overdue Alert').item?.json || { has_invoices: false };\n\n// Construire un résumé des stats\nconst stats_by_status = {};\nlet total_all = 0;\nlet count_all = 0;\n\nstats.forEach(item => {\n  const stat = item.json;\n  stats_by_status[stat.payment_status] = stat;\n  total_all += stat.total_amount || 0;\n  count_all += stat.nb_invoices || 0;\n});\n\nconst report_parts = [];\n\nreport_parts.push('📊 STATISTIQUES GLOBALES:');\nreport_parts.push(`   Total factures: ${count_all}`);\nreport_parts.push(`   Montant total: ${total_all.toFixed(2)}€`);\nreport_parts.push('');\n\nreport_parts.push('📈 PAR STATUT:');\nObject.keys(stats_by_status).forEach(status => {\n  const stat = stats_by_status[status];\n  let emoji = '⚪';\n  if (status === 'OVERDUE') emoji = '🔴';\n  if (status === 'OPEN') emoji = '🟡';\n  if (status === 'PAID') emoji = '✅';\n  \n  report_parts.push(`${emoji} ${status}: ${stat.nb_invoices} facture(s), ${stat.total_amount.toFixed(2)}€`);\n});\n\nreport_parts.push('');\nreport_parts.push('⚠️ ALERTES:');\n\nif (dueSoon.has_invoices) {\n  report_parts.push(`🟠 ${dueSoon.nb_invoices} facture(s) à échéance proche (${dueSoon.total_amount.toFixed(2)}€)`);\n}\n\nif (overdue.has_invoices) {\n  report_parts.push(`🔴 ${overdue.nb_invoices} facture(s) en retard (${overdue.total_amount.toFixed(2)}€)`);\n  if (overdue.critical_count > 0) {\n    report_parts.push(`   🚨 dont ${overdue.critical_count} CRITIQUE (>30j)`);\n  }\n}\n\nif (!dueSoon.has_invoices && !overdue.has_invoices) {\n  report_parts.push('✅ Aucune alerte');\n}\n\nreturn {\n  json: {\n    date: new Date().toISOString().split('T')[0],\n    total_invoices: count_all,\n    total_amount: total_all,\n    stats: stats_by_status,\n    due_soon: dueSoon,\n    overdue: overdue,\n    summary: report_parts.join('\\n')\n  }\n};"
+      },
+      "id": "consolidate-payment-summary",
+      "name": "Consolidate Payment Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [650, 700]
+    },
+    {
+      "parameters": {
+        "fromEmail": "noreply@votreentreprise.com",
+        "toEmail": "direction@votreentreprise.com",
+        "subject": "💰 Rapport Quotidien Paiements - {{ $now.format('DD/MM/YYYY') }}",
+        "text": "Bonjour,\n\nVoici votre rapport quotidien de suivi des paiements:\n\n{{ $json.summary }}\n\n---\nCe rapport est généré automatiquement chaque jour à 9h.\nPour les détails des alertes, consultez les emails dédiés.\n\nCordialement,\nSystème de Suivi des Commandes",
+        "options": {}
+      },
+      "id": "send-payment-summary",
+      "name": "Send Payment Summary",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [850, 700],
+      "credentials": {
+        "smtp": {
+          "id": "2",
+          "name": "SMTP account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Daily 9AM": {
+      "main": [
+        [
+          {
+            "node": "Get Invoices Due Soon",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get Overdue Invoices",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get Payment Statistics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Invoices Due Soon": {
+      "main": [
+        [
+          {
+            "node": "Due Soon Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Due Soon Found?": {
+      "main": [
+        [
+          {
+            "node": "Format Payment Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Payment Reminder": {
+      "main": [
+        [
+          {
+            "node": "Send Payment Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Overdue Invoices": {
+      "main": [
+        [
+          {
+            "node": "Overdue Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Overdue Found?": {
+      "main": [
+        [
+          {
+            "node": "Format Overdue Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Overdue Alert": {
+      "main": [
+        [
+          {
+            "node": "Send Overdue Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Payment Statistics": {
+      "main": [
+        [
+          {
+            "node": "Consolidate Payment Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consolidate Payment Summary": {
+      "main": [
+        [
+          {
+            "node": "Send Payment Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "createdAt": "2025-01-01T00:00:00.000Z",
+      "updatedAt": "2025-01-01T00:00:00.000Z",
+      "id": "1",
+      "name": "suivi-commandes"
+    }
+  ],
+  "pinData": {},
+  "versionId": "1"
+}

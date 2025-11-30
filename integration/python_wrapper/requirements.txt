@@ -1,0 +1,21 @@
+# Requirements pour les wrappers Python et l'API Flask
+# Installation: pip install -r requirements.txt
+
+# API Flask (optionnel - uniquement si vous utilisez api_server.py)
+Flask==3.0.0
+Werkzeug==3.0.1
+
+# Les dépendances suivantes sont normalement dans python_scripts/requirements.txt
+# Elles sont listées ici pour référence, mais vous devriez installer
+# les requirements du dossier python_scripts/ séparément
+
+# Pour l'extraction PDF (référence)
+# pdfplumber>=0.10.0
+# PyPDF2>=3.0.0
+
+# Pour la base de données (référence)
+# psycopg2-binary>=2.9.0
+# python-dotenv>=1.0.0
+
+# Note: Les dépendances réelles d'extraction sont dans:
+# ../../python_scripts/requirements.txt

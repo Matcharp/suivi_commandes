@@ -1,0 +1,330 @@
+{
+  "name": "04 - Rapprochements et Contrôles",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "Schedule Daily 8AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [250, 400],
+      "notes": "Exécution quotidienne à 8h du matin"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT \n  supplier_name,\n  external_order_ref,\n  order_date,\n  COUNT(*) as nb_gaps,\n  SUM(gap_quantity) as total_gap_quantity,\n  SUM(gap_quantity * COALESCE(unit_price, 0)) as gap_value\nFROM v_order_delivery_gaps\nWHERE order_date >= CURRENT_DATE - INTERVAL '30 days'\n  AND gap_quantity != 0\nGROUP BY supplier_name, external_order_ref, order_date\nORDER BY gap_value DESC\nLIMIT 50",
+        "additionalFields": {}
+      },
+      "id": "query-order-delivery-gaps",
+      "name": "Query Order-Delivery Gaps",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [450, 300],
+      "credentials": {
+        "postgres": {
+          "id": "1",
+          "name": "PostgreSQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ $input.all().length }}",
+              "operation": "larger",
+              "value2": 0
+            }
+          ]
+        }
+      },
+      "id": "check-delivery-gaps",
+      "name": "Delivery Gaps Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Formater le rapport des écarts de livraison\nconst gaps = $input.all();\n\nif (gaps.length === 0) {\n  return { json: { has_gaps: false } };\n}\n\nconst report_lines = gaps.map(item => {\n  const gap = item.json;\n  const gapValue = gap.gap_value ? gap.gap_value.toFixed(2) + '€' : 'N/A';\n  \n  return `🔴 Commande ${gap.external_order_ref} (${gap.supplier_name})\n   - Date: ${gap.order_date}\n   - ${gap.nb_gaps} lignes avec écarts\n   - Écart quantité: ${gap.total_gap_quantity} unités\n   - Valeur estimée: ${gapValue}`;\n});\n\nconst total_orders = gaps.length;\nconst total_gap_qty = gaps.reduce((sum, item) => sum + (item.json.total_gap_quantity || 0), 0);\nconst total_gap_value = gaps.reduce((sum, item) => sum + (item.json.gap_value || 0), 0);\n\nconst summary = `📊 RÉSUMÉ:\n   - ${total_orders} commandes avec écarts\n   - ${total_gap_qty} unités d'écart total\n   - ${total_gap_value.toFixed(2)}€ de valeur estimée`;\n\nreturn {\n  json: {\n    has_gaps: true,\n    nb_orders_with_gaps: total_orders,\n    total_gap_quantity: total_gap_qty,\n    total_gap_value: total_gap_value,\n    summary: summary,\n    report: report_lines.join('\\n\\n'),\n    full_report: summary + '\\n\\n' + report_lines.join('\\n\\n')\n  }\n};"
+      },
+      "id": "format-delivery-gaps-report",
+      "name": "Format Delivery Gaps Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [850, 200]
+    },
+    {
+      "parameters": {
+        "fromEmail": "noreply@votreentreprise.com",
+        "toEmail": "approvisionnement@votreentreprise.com",
+        "subject": "⚠️ Écarts Commandes/Livraisons - {{ $now.format('DD/MM/YYYY') }}",
+        "text": "Bonjour,\n\nVoici le rapport quotidien des écarts entre commandes et livraisons sur les 30 derniers jours:\n\n{{ $json.full_report }}\n\n⚠️ Merci de vérifier ces écarts et de contacter les fournisseurs si nécessaire.\n\nCordialement,\nSystème de Suivi des Commandes",
+        "options": {}
+      },
+      "id": "send-delivery-gaps-email",
+      "name": "Send Delivery Gaps Alert",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [1050, 200],
+      "credentials": {
+        "smtp": {
+          "id": "2",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT \n  supplier_name,\n  delivery_number,\n  delivery_date,\n  COUNT(*) as nb_gaps,\n  SUM(gap_quantity) as total_gap_quantity,\n  SUM(gap_value) as total_gap_value\nFROM v_delivery_invoice_gaps\nWHERE delivery_date >= CURRENT_DATE - INTERVAL '30 days'\n  AND gap_quantity != 0\nGROUP BY supplier_name, delivery_number, delivery_date\nORDER BY total_gap_value DESC\nLIMIT 50",
+        "additionalFields": {}
+      },
+      "id": "query-delivery-invoice-gaps",
+      "name": "Query Delivery-Invoice Gaps",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [450, 500],
+      "credentials": {
+        "postgres": {
+          "id": "1",
+          "name": "PostgreSQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ $input.all().length }}",
+              "operation": "larger",
+              "value2": 0
+            }
+          ]
+        }
+      },
+      "id": "check-invoice-gaps",
+      "name": "Invoice Gaps Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [650, 500]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Formater le rapport des écarts de facturation\nconst gaps = $input.all();\n\nif (gaps.length === 0) {\n  return { json: { has_gaps: false } };\n}\n\nconst report_lines = gaps.map(item => {\n  const gap = item.json;\n  const gapValue = gap.total_gap_value ? gap.total_gap_value.toFixed(2) + '€' : 'N/A';\n  \n  return `🔴 BL ${gap.delivery_number} (${gap.supplier_name})\n   - Date BL: ${gap.delivery_date}\n   - ${gap.nb_gaps} lignes avec écarts\n   - Écart quantité: ${gap.total_gap_quantity} unités\n   - Écart valeur: ${gapValue}`;\n});\n\nconst total_bls = gaps.length;\nconst total_gap_qty = gaps.reduce((sum, item) => sum + (item.json.total_gap_quantity || 0), 0);\nconst total_gap_value = gaps.reduce((sum, item) => sum + (item.json.total_gap_value || 0), 0);\n\nconst summary = `📊 RÉSUMÉ:\n   - ${total_bls} BL avec écarts de facturation\n   - ${total_gap_qty} unités d'écart total\n   - ${total_gap_value.toFixed(2)}€ d'écart de valeur`;\n\nreturn {\n  json: {\n    has_gaps: true,\n    nb_bl_with_gaps: total_bls,\n    total_gap_quantity: total_gap_qty,\n    total_gap_value: total_gap_value,\n    summary: summary,\n    report: report_lines.join('\\n\\n'),\n    full_report: summary + '\\n\\n' + report_lines.join('\\n\\n')\n  }\n};"
+      },
+      "id": "format-invoice-gaps-report",
+      "name": "Format Invoice Gaps Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [850, 400]
+    },
+    {
+      "parameters": {
+        "fromEmail": "noreply@votreentreprise.com",
+        "toEmail": "comptabilite@votreentreprise.com",
+        "subject": "⚠️ Écarts BL/Factures - {{ $now.format('DD/MM/YYYY') }}",
+        "text": "Bonjour,\n\nVoici le rapport quotidien des écarts entre bons de livraison et factures sur les 30 derniers jours:\n\n{{ $json.full_report }}\n\n⚠️ IMPORTANT: Merci de vérifier ces écarts avant validation des paiements.\nCes différences peuvent indiquer:\n- Des erreurs de facturation\n- Des retours non facturés\n- Des remises non appliquées\n\nCordialement,\nSystème de Suivi des Commandes",
+        "options": {
+          "priority": "high"
+        }
+      },
+      "id": "send-invoice-gaps-email",
+      "name": "Send Invoice Gaps Alert",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [1050, 400],
+      "credentials": {
+        "smtp": {
+          "id": "2",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT \n  supplier_name,\n  invoice_number,\n  invoice_date,\n  due_date,\n  total_ttc,\n  payment_status,\n  EXTRACT(DAY FROM CURRENT_DATE - due_date) as days_overdue\nFROM v_invoice_payment_status\nWHERE payment_status = 'OVERDUE'\nORDER BY days_overdue DESC, total_ttc DESC\nLIMIT 50",
+        "additionalFields": {}
+      },
+      "id": "query-overdue-invoices",
+      "name": "Query Overdue Invoices",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [450, 700],
+      "credentials": {
+        "postgres": {
+          "id": "1",
+          "name": "PostgreSQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Consolider tous les rapports\nconst deliveryGaps = $('Format Delivery Gaps Report').item?.json || { has_gaps: false };\nconst invoiceGaps = $('Format Invoice Gaps Report').item?.json || { has_gaps: false };\nconst overdueInvoices = $input.all();\n\nlet summary_parts = [];\n\n// Écarts commandes/livraisons\nif (deliveryGaps.has_gaps) {\n  summary_parts.push(`🔴 ${deliveryGaps.nb_orders_with_gaps} commandes avec écarts de livraison (${deliveryGaps.total_gap_value?.toFixed(2)}€)`);\n} else {\n  summary_parts.push('✅ Aucun écart commande/livraison');\n}\n\n// Écarts livraisons/factures\nif (invoiceGaps.has_gaps) {\n  summary_parts.push(`🔴 ${invoiceGaps.nb_bl_with_gaps} BL avec écarts de facturation (${invoiceGaps.total_gap_value?.toFixed(2)}€)`);\n} else {\n  summary_parts.push('✅ Aucun écart BL/facture');\n}\n\n// Factures en retard\nif (overdueInvoices.length > 0) {\n  const total_overdue = overdueInvoices.reduce((sum, item) => sum + (item.json.total_ttc || 0), 0);\n  summary_parts.push(`🔴 ${overdueInvoices.length} factures en retard (${total_overdue.toFixed(2)}€)`);\n  \n  const overdue_report = overdueInvoices.map(item => {\n    const inv = item.json;\n    return `   - ${inv.invoice_number} (${inv.supplier_name}): ${inv.total_ttc.toFixed(2)}€ - ${inv.days_overdue} jours de retard`;\n  }).join('\\n');\n  \n  summary_parts.push('\\nFactures en retard:\\n' + overdue_report);\n} else {\n  summary_parts.push('✅ Aucune facture en retard');\n}\n\nconst final_summary = summary_parts.join('\\n');\n\nreturn {\n  json: {\n    date: new Date().toISOString().split('T')[0],\n    delivery_gaps: deliveryGaps.has_gaps,\n    invoice_gaps: invoiceGaps.has_gaps,\n    overdue_invoices: overdueInvoices.length,\n    summary: final_summary,\n    details: {\n      delivery_gaps: deliveryGaps,\n      invoice_gaps: invoiceGaps,\n      overdue_count: overdueInvoices.length\n    }\n  }\n};"
+      },
+      "id": "consolidate-daily-summary",
+      "name": "Consolidate Daily Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [650, 700]
+    },
+    {
+      "parameters": {
+        "fromEmail": "noreply@votreentreprise.com",
+        "toEmail": "direction@votreentreprise.com",
+        "subject": "📊 Rapport Quotidien - Suivi Commandes {{ $now.format('DD/MM/YYYY') }}",
+        "text": "Bonjour,\n\nVoici votre rapport quotidien de suivi des commandes:\n\n{{ $json.summary }}\n\n---\nCe rapport est généré automatiquement chaque jour à 8h.\nPour plus de détails, consultez les emails envoyés aux services concernés.\n\nCordialement,\nSystème de Suivi des Commandes",
+        "options": {}
+      },
+      "id": "send-daily-summary",
+      "name": "Send Daily Summary",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [850, 700],
+      "credentials": {
+        "smtp": {
+          "id": "2",
+          "name": "SMTP account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Daily 8AM": {
+      "main": [
+        [
+          {
+            "node": "Query Order-Delivery Gaps",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Query Delivery-Invoice Gaps",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Query Overdue Invoices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Query Order-Delivery Gaps": {
+      "main": [
+        [
+          {
+            "node": "Delivery Gaps Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delivery Gaps Found?": {
+      "main": [
+        [
+          {
+            "node": "Format Delivery Gaps Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Delivery Gaps Report": {
+      "main": [
+        [
+          {
+            "node": "Send Delivery Gaps Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Query Delivery-Invoice Gaps": {
+      "main": [
+        [
+          {
+            "node": "Invoice Gaps Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Invoice Gaps Found?": {
+      "main": [
+        [
+          {
+            "node": "Format Invoice Gaps Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Invoice Gaps Report": {
+      "main": [
+        [
+          {
+            "node": "Send Invoice Gaps Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Query Overdue Invoices": {
+      "main": [
+        [
+          {
+            "node": "Consolidate Daily Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consolidate Daily Summary": {
+      "main": [
+        [
+          {
+            "node": "Send Daily Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "createdAt": "2025-01-01T00:00:00.000Z",
+      "updatedAt": "2025-01-01T00:00:00.000Z",
+      "id": "1",
+      "name": "suivi-commandes"
+    }
+  ],
+  "pinData": {},
+  "versionId": "1"
+}
