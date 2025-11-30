@@ -1,0 +1,683 @@
+{
+  "name": "01 - Email Processing (Main)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      },
+      "id": "node-timer-trigger",
+      "name": "Timer Trigger - Every 5 min",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "message",
+        "operation": "getAll",
+        "returnAll": false,
+        "limit": 50,
+        "simple": false,
+        "options": {
+          "attachments": true,
+          "format": "full",
+          "q": "from:(bruneau.fr OR officedepot.fr OR henryschein.fr OR gacd.fr OR sopro.fr OR dentaltix.com) newer_than:1d"
+        }
+      },
+      "id": "node-gmail-fetch",
+      "name": "Gmail - Fetch Emails",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [460, 300],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "1",
+          "name": "Gmail - Suivi Commandes"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.from }}",
+              "operation": "regex",
+              "value2": "@(bruneau\\.fr|officedepot\\.fr|henryschein\\.fr|gacd\\.fr|sopro\\.fr|dentaltix\\.com)"
+            }
+          ]
+        }
+      },
+      "id": "node-filter-suppliers",
+      "name": "Filter - Emails Fournisseurs",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Traiter TOUS les items\nconst items = $input.all();\nconst results = [];\n\n// Fonction extraction email depuis objet Gmail\nfunction extractEmailFromGmailObject(emailObj) {\n  if (typeof emailObj === 'string') {\n    return extractEmailFromString(emailObj);\n  }\n  if (emailObj && typeof emailObj === 'object') {\n    if (emailObj.value) return extractEmailFromString(emailObj.value);\n    if (emailObj.address) return emailObj.address.trim().toLowerCase();\n  }\n  return '';\n}\n\nfunction extractEmailFromString(str) {\n  if (!str) return '';\n  const emailStr = String(str);\n  const bracketMatch = emailStr.match(/<([^<>]+@[^<>]+)>/);\n  if (bracketMatch) return bracketMatch[1].trim().toLowerCase();\n  const emailMatch = emailStr.match(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,})/);\n  if (emailMatch) return emailMatch[1].trim().toLowerCase();\n  if (emailStr.includes('@')) return emailStr.trim().toLowerCase();\n  return '';\n}\n\nfunction extractNameFromGmailObject(emailObj) {\n  if (emailObj && typeof emailObj === 'object' && emailObj.name) {\n    return emailObj.name.trim();\n  }\n  if (emailObj && typeof emailObj === 'object' && emailObj.value) {\n    const nameMatch = emailObj.value.match(/^\"?([^\"<]+?)\"?\\s*</);\n    if (nameMatch) return nameMatch[1].trim();\n  }\n  return '';\n}\n\nfunction extractTextFromHtml(html) {\n  if (!html) return '';\n  let text = html\n    .replace(/<style[^>]*>.*?<\\/style>/gis, '')\n    .replace(/<script[^>]*>.*?<\\/script>/gis, '')\n    .replace(/<br\\s*\\/?>/gi, '\\n')\n    .replace(/<\\/p>/gi, '\\n')\n    .replace(/<[^>]+>/g, ' ')\n    .replace(/&nbsp;/g, ' ')\n    .replace(/&eacute;/g, 'é')\n    .replace(/&egrave;/g, 'è')\n    .replace(/&agrave;/g, 'à')\n    .replace(/&deg;/g, '°')\n    .replace(/\\s+/g, ' ')\n    .trim();\n  return text;\n}\n\n// Traitement de chaque email\nfor (const item of items) {\n  const data = item.json;\n  \n  const bodyText = data.text || data.textPlain || extractTextFromHtml(data.html || data.textHtml) || '';\n  const bodyHtml = data.html || data.textHtml || '';\n  \n  const emailData = {\n    message_id: data.id || data.messageId || '',\n    thread_id: data.threadId || '',\n    sender_email: extractEmailFromGmailObject(data.from),\n    sender_name: extractNameFromGmailObject(data.from),\n    recipient_email: extractEmailFromGmailObject(data.to),\n    subject: data.subject || '',\n    body_text: bodyText,\n    body_html: bodyHtml,\n    sent_at: data.date || new Date().toISOString(),\n    received_at: new Date().toISOString(),\n    received_date: null,\n    nb_attachments: 0,\n    has_attachments: false,\n    attachments: []\n  };\n  \n  // Date au format YYYY-MM-DD\n  try {\n    const dateObj = new Date(emailData.sent_at);\n    emailData.received_date = dateObj.toISOString().split('T')[0];\n  } catch (e) {\n    emailData.received_date = new Date().toISOString().split('T')[0];\n  }\n  \n  // Pièces jointes\n  if (data.attachments && Array.isArray(data.attachments) && data.attachments.length > 0) {\n    emailData.nb_attachments = data.attachments.length;\n    emailData.has_attachments = true;\n    emailData.attachments = data.attachments;\n  }\n  \n  results.push({ json: emailData });\n}\n\nreturn results;"
+      },
+      "id": "node-extract-metadata",
+      "name": "Code - Extract Metadata",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $input.all();\nconst results = [];\n\nfunction classifyEmailType(subject, body, attachments) {\n  const subjectLower = (subject || '').toLowerCase();\n  const bodyLower = (body || '').toLowerCase();\n  const combined = subjectLower + ' ' + bodyLower;\n  \n  const patterns = {\n    ORDER_CONFIRMATION: [\n      /confirmation.*commande/i,\n      /commande.*confirmée/i,\n      /order.*confirmation/i\n    ],\n    DELIVERY_NOTIFICATION: [\n      /expédition/i,\n      /livraison/i,\n      /delivery/i,\n      /bon.*livraison/i,\n      /bl.*n°/i\n    ],\n    INVOICE: [\n      /facture/i,\n      /invoice/i,\n      /facture.*acquittée/i\n    ],\n    CREDIT_NOTE: [\n      /avoir/i,\n      /credit.*note/i\n    ]\n  };\n  \n  for (const [type, regexList] of Object.entries(patterns)) {\n    for (const regex of regexList) {\n      if (regex.test(combined)) return type;\n    }\n  }\n  \n  if (attachments && attachments.length > 0) {\n    const filenames = attachments.map(a => (a.filename || '').toLowerCase()).join(' ');\n    if (/facture|invoice/i.test(filenames)) return 'INVOICE';\n    if (/livraison|delivery|bl/i.test(filenames)) return 'DELIVERY_NOTIFICATION';\n  }\n  \n  return 'OTHER';\n}\n\nfunction extractDocumentNumbers(text) {\n  const numbers = {\n    order_ref: null,\n    delivery_number: null,\n    invoice_number: null\n  };\n  \n  const orderMatch = text.match(/commande\\s*(?:n°|n)?\\s*:?\\s*([A-Z0-9-]+)/i);\n  if (orderMatch) numbers.order_ref = orderMatch[1];\n  \n  const deliveryMatch = text.match(/bl\\s*(?:n°|n)?\\s*:?\\s*([A-Z0-9-]+)/i);\n  if (deliveryMatch) numbers.delivery_number = deliveryMatch[1];\n  \n  const invoiceMatch = text.match(/facture\\s*(?:acquittée\\s*)?(?:n°|n)?\\s*:?\\s*([A-Z0-9-]+)/i);\n  if (invoiceMatch) numbers.invoice_number = invoiceMatch[1];\n  \n  return numbers;\n}\n\nfor (const item of items) {\n  const data = item.json;\n  const fullText = (data.subject || '') + ' ' + (data.body_text || '');\n  \n  const emailType = classifyEmailType(data.subject, data.body_text, data.attachments);\n  const documentNumbers = extractDocumentNumbers(fullText);\n  const confidenceScore = emailType === 'OTHER' ? 0.5 : 0.85;\n  \n  results.push({\n    json: {\n      ...data,\n      email_type: emailType,\n      confidence_score: confidenceScore,\n      extracted_numbers: documentNumbers\n    }\n  });\n}\n\nreturn results;"
+      },
+      "id": "node-classification",
+      "name": "Code - Classification Type",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1120, 300]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $input.all();\n\n// Extraire emails uniques\nconst uniqueEmails = [...new Set(items.map(item => item.json.sender_email))];\n\n// Créer clause SQL IN\nconst emailsForSQL = uniqueEmails.map(email => {\n  const escaped = email.replace(/'/g, \"''\");\n  return `'${escaped}'`;\n}).join(',');\n\nreturn [{\n  json: {\n    unique_emails: uniqueEmails,\n    emails_in_clause: emailsForSQL,\n    original_items: items\n  }\n}];"
+      },
+      "id": "node-prep-supplier-lookup",
+      "name": "Code - Prepare Supplier Lookup",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1340, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH sender_emails AS (\n  SELECT unnest(ARRAY[{{ $json.emails_in_clause }}]) as sender_email\n),\nsender_info AS (\n  SELECT \n    sender_email,\n    split_part(sender_email, '@', 2) as sender_domain\n  FROM sender_emails\n)\nSELECT DISTINCT ON (si.sender_email)\n  si.sender_email,\n  s.supplier_id,\n  s.name as supplier_name\nFROM sender_info si\nCROSS JOIN supplier s\nLEFT JOIN supplier_email se ON s.supplier_id = se.supplier_id\nWHERE s.active = true\n  AND (\n    LOWER(se.email) = LOWER(si.sender_email)\n    OR LOWER(s.email) = LOWER(si.sender_email)\n    OR split_part(LOWER(COALESCE(se.email, s.email)), '@', 2) = si.sender_domain\n  )\nORDER BY \n  si.sender_email,\n  CASE \n    WHEN LOWER(se.email) = LOWER(si.sender_email) OR LOWER(s.email) = LOWER(si.sender_email) THEN 1\n    ELSE 2\n  END;"
+      },
+      "id": "node-get-suppliers",
+      "name": "PostgreSQL - Get Suppliers",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [1560, 300],
+      "credentials": {
+        "postgres": {
+          "id": "2",
+          "name": "PostgreSQL - Suivi Commandes"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const prepData = $('Code - Prepare Supplier Lookup').first().json;\nconst suppliers = $input.all();\n\n// Map email → supplier\nconst supplierMap = {};\nsuppliers.forEach(sup => {\n  supplierMap[sup.json.sender_email.toLowerCase()] = {\n    supplier_id: sup.json.supplier_id,\n    supplier_name: sup.json.supplier_name\n  };\n});\n\n// Merger\nconst results = [];\nprepData.original_items.forEach(item => {\n  const email = (item.json.sender_email || '').toLowerCase();\n  const supplier = supplierMap[email] || {\n    supplier_id: null,\n    supplier_name: null\n  };\n  \n  results.push({\n    json: {\n      ...item.json,\n      supplier_id: supplier.supplier_id,\n      supplier_name: supplier.supplier_name,\n      processed: false\n    }\n  });\n});\n\nreturn results;"
+      },
+      "id": "node-merge-supplier",
+      "name": "Code - Merge Supplier Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1780, 300]
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "schema": {
+          "__rl": true,
+          "value": "public",
+          "mode": "list",
+          "cachedResultName": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "email_message",
+          "mode": "list",
+          "cachedResultName": "email_message"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "message_id": "={{ $json.message_id }}",
+            "sender_email": "={{ $json.sender_email }}",
+            "sender_name": "={{ $json.sender_name }}",
+            "recipient_email": "={{ $json.recipient_email }}",
+            "subject": "={{ $json.subject }}",
+            "body_text": "={{ $json.body_text }}",
+            "sent_at": "={{ $json.sent_at }}",
+            "received_at": "={{ $json.received_at }}",
+            "received_date": "={{ $json.received_date }}",
+            "email_type": "={{ $json.email_type }}",
+            "supplier_id": "={{ $json.supplier_id }}",
+            "processed": false,
+            "created_at": "={{ new Date().toISOString() }}"
+          }
+        },
+        "options": {
+          "queryBatching": "independently",
+          "skipOnConflict": true
+        }
+      },
+      "id": "node-insert-email",
+      "name": "PostgreSQL - Insert Email Messages",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [2000, 300],
+      "credentials": {
+        "postgres": {
+          "id": "2",
+          "name": "PostgreSQL - Suivi Commandes"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.has_attachments }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "node-if-attachments",
+      "name": "IF - Has Attachments?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [2220, 300]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "attachments",
+        "include": "selectedOtherFields",
+        "fieldsToInclude": {
+          "fields": [
+            {
+              "fieldName": "email_id"
+            },
+            {
+              "fieldName": "message_id"
+            },
+            {
+              "fieldName": "supplier_id"
+            },
+            {
+              "fieldName": "email_type"
+            }
+          ]
+        }
+      },
+      "id": "node-loop-attachments",
+      "name": "Loop Over Items - Attachments",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [2440, 200]
+    },
+    {
+      "parameters": {
+        "jsCode": "const attachment = $json.attachments;\nconst emailData = $input.item.json;\nconst emailId = emailData.email_id;\nconst messageId = emailData.message_id || 'unknown';\n\nfunction classifyAttachmentType(filename) {\n  const lower = filename.toLowerCase();\n  if (/facture|invoice/i.test(lower)) return 'INVOICE';\n  if (/livraison|delivery|bl/i.test(lower)) return 'DELIVERY_NOTE';\n  if (/commande|order/i.test(lower)) return 'ORDER_CONFIRMATION';\n  if (/\\.pdf$/i.test(lower)) return 'PDF_UNKNOWN';\n  return 'OTHER';\n}\n\nfunction sanitizeFilename(filename) {\n  return filename.replace(/[^a-zA-Z0-9._-]/g, '_').replace(/_{2,}/g, '_');\n}\n\nconst filename = attachment.filename || 'unknown';\nconst safeFilename = sanitizeFilename(filename);\nconst storagePath = `/mnt/user-data/uploads/email_attachments/${emailId}/${safeFilename}`;\n\nreturn {\n  json: {\n    email_id: emailId,\n    filename: filename,\n    content_type: attachment.contentType || attachment.mimeType || 'application/octet-stream',\n    file_size_kb: attachment.size ? Math.round(attachment.size / 1024) : null,\n    storage_path: storagePath,\n    document_type: classifyAttachmentType(filename),\n    processing_status: 'PENDING',\n    created_at: new Date().toISOString(),\n    supplier_id: emailData.supplier_id,\n    email_type: emailData.email_type\n  },\n  binary: {\n    data: $binary.data\n  }\n};"
+      },
+      "id": "node-prep-attachment",
+      "name": "Code - Prep Attachment Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2660, 200]
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "={{ $json.storage_path }}",
+        "options": {}
+      },
+      "id": "node-save-file",
+      "name": "Binary File - Save to Disk",
+      "type": "n8n-nodes-base.writeBinaryFile",
+      "typeVersion": 1,
+      "position": [2880, 200]
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "schema": {
+          "__rl": true,
+          "value": "public",
+          "mode": "list",
+          "cachedResultName": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "email_attachment",
+          "mode": "list",
+          "cachedResultName": "email_attachment"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "email_id": "={{ $json.email_id }}",
+            "filename": "={{ $json.filename }}",
+            "content_type": "={{ $json.content_type }}",
+            "file_size_kb": "={{ $json.file_size_kb }}",
+            "storage_path": "={{ $json.storage_path }}",
+            "processing_status": "PENDING",
+            "created_at": "={{ $json.created_at }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "node-insert-attachment",
+      "name": "PostgreSQL - Insert Attachment",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [3100, 200],
+      "credentials": {
+        "postgres": {
+          "id": "2",
+          "name": "PostgreSQL - Suivi Commandes"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "rules",
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "string": [
+                  {
+                    "value1": "={{ $json.email_type }}",
+                    "value2": "DELIVERY_NOTIFICATION"
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Delivery Note"
+            },
+            {
+              "conditions": {
+                "string": [
+                  {
+                    "value1": "={{ $json.email_type }}",
+                    "value2": "INVOICE"
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Invoice"
+            },
+            {
+              "conditions": {
+                "string": [
+                  {
+                    "value1": "={{ $json.email_type }}",
+                    "value2": "ORDER_CONFIRMATION"
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Order"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "node-switch-type",
+      "name": "Switch - Route by Email Type",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [3320, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/extract-delivery-note",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "email_id",
+              "value": "={{ $json.email_id }}"
+            },
+            {
+              "name": "attachment_id",
+              "value": "={{ $('PostgreSQL - Insert Attachment').item.json.attachment_id }}"
+            },
+            {
+              "name": "storage_path",
+              "value": "={{ $json.storage_path }}"
+            },
+            {
+              "name": "supplier_id",
+              "value": "={{ $json.supplier_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-webhook-bl",
+      "name": "Webhook - Trigger BL Extraction",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [3540, 80]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/extract-invoice",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "email_id",
+              "value": "={{ $json.email_id }}"
+            },
+            {
+              "name": "attachment_id",
+              "value": "={{ $('PostgreSQL - Insert Attachment').item.json.attachment_id }}"
+            },
+            {
+              "name": "storage_path",
+              "value": "={{ $json.storage_path }}"
+            },
+            {
+              "name": "supplier_id",
+              "value": "={{ $json.supplier_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-webhook-invoice",
+      "name": "Webhook - Trigger Invoice Extraction",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [3540, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/process-order",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "email_id",
+              "value": "={{ $json.email_id }}"
+            },
+            {
+              "name": "attachment_id",
+              "value": "={{ $('PostgreSQL - Insert Attachment').item.json.attachment_id }}"
+            },
+            {
+              "name": "storage_path",
+              "value": "={{ $json.storage_path }}"
+            },
+            {
+              "name": "supplier_id",
+              "value": "={{ $json.supplier_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-webhook-order",
+      "name": "Webhook - Trigger Order Processing",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [3540, 320]
+    },
+    {
+      "parameters": {
+        "jsCode": "const emailsProcessed = $('Gmail - Fetch Emails').all().length;\nconst emailsStored = $('PostgreSQL - Insert Email Messages').all().length;\nconst attachmentsProcessed = $('PostgreSQL - Insert Attachment').all().length || 0;\n\nreturn {\n  json: {\n    summary: '✅ Traitement emails terminé',\n    emails_fetched: emailsProcessed,\n    emails_stored: emailsStored,\n    attachments_saved: attachmentsProcessed,\n    timestamp: new Date().toISOString()\n  }\n};"
+      },
+      "id": "node-notification",
+      "name": "Notification - Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2440, 400]
+    }
+  ],
+  "connections": {
+    "Timer Trigger - Every 5 min": {
+      "main": [
+        [
+          {
+            "node": "Gmail - Fetch Emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail - Fetch Emails": {
+      "main": [
+        [
+          {
+            "node": "Filter - Emails Fournisseurs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter - Emails Fournisseurs": {
+      "main": [
+        [
+          {
+            "node": "Code - Extract Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Extract Metadata": {
+      "main": [
+        [
+          {
+            "node": "Code - Classification Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Classification Type": {
+      "main": [
+        [
+          {
+            "node": "Code - Prepare Supplier Lookup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Prepare Supplier Lookup": {
+      "main": [
+        [
+          {
+            "node": "PostgreSQL - Get Suppliers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PostgreSQL - Get Suppliers": {
+      "main": [
+        [
+          {
+            "node": "Code - Merge Supplier Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Merge Supplier Data": {
+      "main": [
+        [
+          {
+            "node": "PostgreSQL - Insert Email Messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PostgreSQL - Insert Email Messages": {
+      "main": [
+        [
+          {
+            "node": "IF - Has Attachments?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Has Attachments?": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items - Attachments",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notification - Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items - Attachments": {
+      "main": [
+        [
+          {
+            "node": "Code - Prep Attachment Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Prep Attachment Data": {
+      "main": [
+        [
+          {
+            "node": "Binary File - Save to Disk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Binary File - Save to Disk": {
+      "main": [
+        [
+          {
+            "node": "PostgreSQL - Insert Attachment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PostgreSQL - Insert Attachment": {
+      "main": [
+        [
+          {
+            "node": "Switch - Route by Email Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch - Route by Email Type": {
+      "main": [
+        [
+          {
+            "node": "Webhook - Trigger BL Extraction",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Webhook - Trigger Invoice Extraction",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Webhook - Trigger Order Processing",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notification - Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook - Trigger BL Extraction": {
+      "main": [
+        [
+          {
+            "node": "Notification - Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook - Trigger Invoice Extraction": {
+      "main": [
+        [
+          {
+            "node": "Notification - Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook - Trigger Order Processing": {
+      "main": [
+        [
+          {
+            "node": "Notification - Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 1,
+  "updatedAt": "2025-11-30T00:00:00.000Z",
+  "versionId": "1"
+}
