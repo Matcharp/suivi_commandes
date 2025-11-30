@@ -1,0 +1,117 @@
+[
+  {
+    "type": "delivery_note",
+    "from": "fournisseur1@example.com",
+    "subject": "Bon de livraison BL-2024-001",
+    "body": "Veuillez trouver ci-joint le bon de livraison pour votre commande.\n\nCordialement,\nService livraison",
+    "attachments": [
+      {
+        "filename": "BL-2024-001.pdf",
+        "type": "application/pdf"
+      }
+    ]
+  },
+  {
+    "type": "invoice",
+    "from": "compta@fournisseur1.com",
+    "subject": "Facture FAC-2024-123",
+    "body": "Bonjour,\n\nVeuillez trouver ci-joint la facture n° FAC-2024-123.\n\nMontant TTC: 1200.00 €\nÉchéance: 15/02/2024\n\nCordialement",
+    "attachments": [
+      {
+        "filename": "Facture_2024_123.pdf",
+        "type": "application/pdf"
+      }
+    ]
+  },
+  {
+    "type": "delivery_note",
+    "from": "livraison@fournisseur2.fr",
+    "subject": "BL n°456789",
+    "body": "Livraison effectuée le 15/01/2024.\n\nBL en pièce jointe.",
+    "attachments": [
+      {
+        "filename": "BL_456789.pdf",
+        "type": "application/pdf"
+      }
+    ]
+  },
+  {
+    "type": "invoice",
+    "from": "facturation@fournisseur3.com",
+    "subject": "Votre facture du mois de janvier",
+    "body": "Madame, Monsieur,\n\nVeuillez trouver ci-joint votre facture mensuelle.\n\nTotal: 5432.10 €\nDue le: 28/02/2024\n\nMerci de nous retourner votre paiement.\n\nSalutations",
+    "attachments": [
+      {
+        "filename": "facture_janvier_2024.pdf",
+        "type": "application/pdf"
+      }
+    ]
+  },
+  {
+    "type": "delivery_note",
+    "from": "expeditions@supplier.com",
+    "subject": "Delivery Note #DL789",
+    "body": "Dear Customer,\n\nPlease find attached your delivery note.\n\nBest regards",
+    "attachments": [
+      {
+        "filename": "DeliveryNote_789.pdf",
+        "type": "application/pdf"
+      }
+    ]
+  },
+  {
+    "type": "other",
+    "from": "marketing@fournisseur.com",
+    "subject": "Nouvelle promotion !",
+    "body": "Profitez de notre promotion spéciale...",
+    "attachments": []
+  },
+  {
+    "type": "delivery_note",
+    "from": "logistique@fournisseur4.fr",
+    "subject": "RE: Commande CMD-2024-001 - BL",
+    "body": "Suite à votre commande, voici le BL.\n\nQté livrée: conforme\nDate: 18/01/2024",
+    "attachments": [
+      {
+        "filename": "bl_cmd_2024_001.pdf",
+        "type": "application/pdf"
+      }
+    ]
+  },
+  {
+    "type": "invoice",
+    "from": "billing@internationalsupplier.com",
+    "subject": "Invoice INV-2024-0042",
+    "body": "Dear Customer,\n\nAttached please find invoice INV-2024-0042.\n\nAmount: EUR 3,456.78\nDue date: March 15, 2024\n\nPayment instructions:\n- Wire transfer to IBAN...\n\nThank you",
+    "attachments": [
+      {
+        "filename": "INV-2024-0042.pdf",
+        "type": "application/pdf"
+      }
+    ]
+  },
+  {
+    "type": "delivery_note",
+    "from": "depot@fournisseur5.fr",
+    "subject": "Livraison partielle - BL 9999",
+    "body": "Attention: livraison partielle.\n\nCommandé: 100 unités\nLivré: 75 unités\n\nReste à livrer: 25 unités (prévu semaine prochaine)\n\nBL en PJ.",
+    "attachments": [
+      {
+        "filename": "BL_9999_partiel.pdf",
+        "type": "application/pdf"
+      }
+    ]
+  },
+  {
+    "type": "invoice",
+    "from": "finance@fournisseur.com",
+    "subject": "URGENT: Facture en retard FAC-2023-9999",
+    "body": "RAPPEL DE PAIEMENT\n\nFacture: FAC-2023-9999\nMontant: 2,345.67 €\nÉchéance dépassée: 30/12/2023\n\nMerci de régulariser rapidement.\n\nPénalités de retard applicables.",
+    "attachments": [
+      {
+        "filename": "FAC-2023-9999.pdf",
+        "type": "application/pdf"
+      }
+    ]
+  }
+]
