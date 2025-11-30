@@ -1,0 +1,18 @@
+# PDF Processing
+pdfplumber==0.10.3
+PyMuPDF==1.23.8
+
+# Database
+psycopg2-binary==2.9.9
+
+# Configuration
+pyyaml==6.0.1
+python-dotenv==1.0.0
+
+# Utilitaires
+python-dateutil==2.8.2
+regex==2023.10.3
+
+# Tests (optionnel)
+pytest==7.4.3
+pytest-cov==4.1.0

@@ -1,0 +1,124 @@
+{
+  "supplier_id": 2,
+  "supplier_name": "Office Depot",
+  "delivery_note": {
+    "patterns": {
+      "delivery_number": {
+        "type": "regex",
+        "pattern": "(?:Delivery Note|BL|Bon de livraison)\\s*(?:#|n°|No)?\\s*:?\\s*([A-Z0-9-]+)",
+        "zone": {"x": 400, "y": 100, "width": 250, "height": 40}
+      },
+      "delivery_date": {
+        "type": "regex",
+        "pattern": "(?:Date|Delivery Date)\\s*:?\\s*(\\d{2}[/-]\\d{2}[/-]\\d{4})",
+        "zone": {"x": 400, "y": 150, "width": 200, "height": 30}
+      },
+      "order_ref": {
+        "type": "regex",
+        "pattern": "(?:Order|Purchase Order|PO)\\s*(?:#|No)?\\s*:?\\s*([A-Z0-9-]+)",
+        "zone": {"x": 50, "y": 180, "width": 350, "height": 50}
+      },
+      "carrier_name": {
+        "type": "regex",
+        "pattern": "(?:Carrier|Shipped via)\\s*:?\\s*([A-Za-z\\s&]+)",
+        "zone": {"x": 50, "y": 230, "width": 300, "height": 30}
+      },
+      "nb_colis": {
+        "type": "regex",
+        "pattern": "(?:Number of packages|Packages|Colis)\\s*:?\\s*(\\d+)",
+        "zone": {"x": 400, "y": 230, "width": 200, "height": 30}
+      },
+      "weight_kg": {
+        "type": "regex",
+        "pattern": "(?:Weight|Poids)\\s*:?\\s*([\\d.]+)\\s*(?:kg|KG)",
+        "zone": {"x": 400, "y": 260, "width": 200, "height": 30}
+      }
+    },
+    "table": {
+      "start_y": 320,
+      "columns": [
+        {"name": "line_number", "x": 20, "width": 40},
+        {"name": "supplier_ref", "x": 70, "width": 100},
+        {"name": "description", "x": 180, "width": 320},
+        {"name": "quantity_delivered", "x": 510, "width": 70},
+        {"name": "unit", "x": 590, "width": 60}
+      ]
+    }
+  },
+  "invoice": {
+    "patterns": {
+      "invoice_number": {
+        "type": "regex",
+        "pattern": "(?:Invoice|INVOICE)\\s*(?:#|No)?\\s*:?\\s*([A-Z0-9-]+)",
+        "zone": {"x": 420, "y": 90, "width": 200, "height": 40}
+      },
+      "invoice_date": {
+        "type": "regex",
+        "pattern": "(?:Invoice Date|Date)\\s*:?\\s*(\\d{2}[/-]\\d{2}[/-]\\d{4})",
+        "zone": {"x": 420, "y": 140, "width": 200, "height": 30}
+      },
+      "due_date": {
+        "type": "regex",
+        "pattern": "(?:Due Date|Payment Due)\\s*:?\\s*(\\d{2}[/-]\\d{2}[/-]\\d{4})",
+        "zone": {"x": 420, "y": 170, "width": 200, "height": 30}
+      },
+      "order_ref": {
+        "type": "regex",
+        "pattern": "(?:Order|PO)\\s*(?:#|No)?\\s*:?\\s*([A-Z0-9-]+)",
+        "zone": {"x": 50, "y": 190, "width": 300, "height": 40}
+      },
+      "customer_ref": {
+        "type": "regex",
+        "pattern": "(?:Customer|Account)\\s*(?:#|No)?\\s*:?\\s*([A-Z0-9-]+)",
+        "zone": {"x": 50, "y": 230, "width": 300, "height": 30}
+      },
+      "iban": {
+        "type": "regex",
+        "pattern": "(?:IBAN)\\s*:?\\s*([A-Z]{2}\\d{2}[A-Z0-9\\s]+)",
+        "zone": {"x": 50, "y": -170, "width": 400, "height": 30}
+      },
+      "bic": {
+        "type": "regex",
+        "pattern": "(?:BIC|SWIFT)\\s*:?\\s*([A-Z0-9]{8,11})",
+        "zone": {"x": 50, "y": -140, "width": 300, "height": 30}
+      },
+      "siret": {
+        "type": "regex",
+        "pattern": "(?:SIRET)\\s*:?\\s*(\\d{3}\\s*\\d{3}\\s*\\d{3}\\s*\\d{5})",
+        "zone": {"x": 50, "y": -110, "width": 300, "height": 30}
+      },
+      "total_ht": {
+        "type": "regex",
+        "pattern": "(?:Subtotal|Total HT)\\s*:?\\s*€?\\s*([\\d,]+\\.\\d{2})",
+        "zone": {"x": 420, "y": -160, "width": 200, "height": 30}
+      },
+      "total_tva": {
+        "type": "regex",
+        "pattern": "(?:VAT|TVA|Tax)\\s*:?\\s*€?\\s*([\\d,]+\\.\\d{2})",
+        "zone": {"x": 420, "y": -130, "width": 200, "height": 30}
+      },
+      "total_ttc": {
+        "type": "regex",
+        "pattern": "(?:Total|TOTAL|Amount Due)\\s*:?\\s*€?\\s*([\\d,]+\\.\\d{2})",
+        "zone": {"x": 420, "y": -90, "width": 200, "height": 40}
+      },
+      "shipping_fees_ht": {
+        "type": "regex",
+        "pattern": "(?:Shipping|Delivery Charge)\\s*:?\\s*€?\\s*([\\d,]+\\.\\d{2})",
+        "zone": {"x": 420, "y": -190, "width": 200, "height": 30}
+      }
+    },
+    "table": {
+      "start_y": 340,
+      "columns": [
+        {"name": "line_number", "x": 20, "width": 35},
+        {"name": "supplier_ref", "x": 65, "width": 110},
+        {"name": "description", "x": 185, "width": 260},
+        {"name": "quantity_invoiced", "x": 455, "width": 60},
+        {"name": "unit_price_ht", "x": 525, "width": 75},
+        {"name": "vat_rate", "x": 610, "width": 50},
+        {"name": "total_ht", "x": 670, "width": 75}
+      ]
+    }
+  }
+}

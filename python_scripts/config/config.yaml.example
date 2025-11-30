@@ -1,0 +1,26 @@
+# Configuration Template for PDF Extraction
+# Copy this file to config.yaml and adjust values
+
+# Database Configuration
+database:
+  config_file: "config/database.ini"
+
+# PDF Processing
+pdf:
+  max_file_size_mb: 50
+  timeout_seconds: 60
+
+# Extraction Confidence Thresholds
+confidence:
+  delivery_note_min: 0.80
+  invoice_min: 0.90
+
+# Validation
+validation:
+  vat_tolerance: 0.01  # Tolerance for VAT calculation (in euros)
+
+# Logging
+logging:
+  level: INFO
+  file: "logs/extraction.log"
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"

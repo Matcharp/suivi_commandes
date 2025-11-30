@@ -1,0 +1,144 @@
+{
+  "supplier_id": 3,
+  "supplier_name": "Henry Schein",
+  "delivery_note": {
+    "patterns": {
+      "delivery_number": {
+        "type": "regex",
+        "pattern": "(?:Packing Slip|BL)\\s*(?:#|n°|No)?\\s*:?\\s*([A-Z0-9-]+)",
+        "zone": {"x": 430, "y": 110, "width": 220, "height": 35}
+      },
+      "delivery_date": {
+        "type": "regex",
+        "pattern": "(?:Ship Date|Date)\\s*:?\\s*(\\d{2}[/-]\\d{2}[/-]\\d{4})",
+        "zone": {"x": 430, "y": 155, "width": 190, "height": 30}
+      },
+      "order_ref": {
+        "type": "regex",
+        "pattern": "(?:Order|Purchase Order)\\s*(?:#|No)?\\s*:?\\s*([A-Z0-9-]+)",
+        "zone": {"x": 50, "y": 175, "width": 340, "height": 45}
+      },
+      "carrier_name": {
+        "type": "regex",
+        "pattern": "(?:Carrier|Ship Via)\\s*:?\\s*([A-Za-z\\s]+)",
+        "zone": {"x": 50, "y": 220, "width": 300, "height": 30}
+      },
+      "tour_number": {
+        "type": "regex",
+        "pattern": "(?:Tracking|Tour)\\s*(?:#|No)?\\s*:?\\s*([A-Z0-9-]+)",
+        "zone": {"x": 50, "y": 250, "width": 250, "height": 30}
+      },
+      "nb_colis": {
+        "type": "regex",
+        "pattern": "(?:Packages|Cartons)\\s*:?\\s*(\\d+)",
+        "zone": {"x": 430, "y": 220, "width": 180, "height": 30}
+      },
+      "weight_kg": {
+        "type": "regex",
+        "pattern": "(?:Weight|Poids)\\s*:?\\s*([\\d.]+)\\s*(?:kg|lbs)",
+        "zone": {"x": 430, "y": 250, "width": 180, "height": 30}
+      }
+    },
+    "table": {
+      "start_y": 310,
+      "columns": [
+        {"name": "line_number", "x": 15, "width": 35},
+        {"name": "supplier_ref", "x": 60, "width": 110},
+        {"name": "description", "x": 180, "width": 310},
+        {"name": "quantity_delivered", "x": 500, "width": 75},
+        {"name": "unit", "x": 585, "width": 55}
+      ]
+    }
+  },
+  "invoice": {
+    "patterns": {
+      "invoice_number": {
+        "type": "regex",
+        "pattern": "(?:Invoice|INVOICE)\\s*(?:#|No)?\\s*:?\\s*([A-Z0-9-]+)",
+        "zone": {"x": 410, "y": 95, "width": 210, "height": 38}
+      },
+      "invoice_date": {
+        "type": "regex",
+        "pattern": "(?:Invoice Date|Date)\\s*:?\\s*(\\d{2}[/-]\\d{2}[/-]\\d{4})",
+        "zone": {"x": 410, "y": 145, "width": 200, "height": 30}
+      },
+      "due_date": {
+        "type": "regex",
+        "pattern": "(?:Due Date|Payment Terms)\\s*:?\\s*(\\d{2}[/-]\\d{2}[/-]\\d{4})",
+        "zone": {"x": 410, "y": 175, "width": 200, "height": 30}
+      },
+      "order_ref": {
+        "type": "regex",
+        "pattern": "(?:P\\.?O\\.?|Purchase Order)\\s*(?:#|No)?\\s*:?\\s*([A-Z0-9-]+)",
+        "zone": {"x": 50, "y": 185, "width": 310, "height": 40}
+      },
+      "customer_ref": {
+        "type": "regex",
+        "pattern": "(?:Customer|Account)\\s*(?:#|No)?\\s*:?\\s*([A-Z0-9-]+)",
+        "zone": {"x": 50, "y": 225, "width": 300, "height": 30}
+      },
+      "delivery_numbers": {
+        "type": "regex",
+        "pattern": "(?:Packing Slip|Delivery)\\s*(?:#|No)?\\s*:?\\s*([A-Z0-9-]+)",
+        "zone": {"x": 50, "y": 255, "width": 300, "height": 40}
+      },
+      "iban": {
+        "type": "regex",
+        "pattern": "(?:IBAN)\\s*:?\\s*([A-Z]{2}\\d{2}[A-Z0-9\\s]+)",
+        "zone": {"x": 50, "y": -165, "width": 380, "height": 30}
+      },
+      "bic": {
+        "type": "regex",
+        "pattern": "(?:BIC|SWIFT)\\s*:?\\s*([A-Z0-9]{8,11})",
+        "zone": {"x": 50, "y": -135, "width": 280, "height": 30}
+      },
+      "siret": {
+        "type": "regex",
+        "pattern": "(?:SIRET)\\s*:?\\s*(\\d{3}[\\s-]?\\d{3}[\\s-]?\\d{3}[\\s-]?\\d{5})",
+        "zone": {"x": 50, "y": -105, "width": 300, "height": 30}
+      },
+      "vat_number": {
+        "type": "regex",
+        "pattern": "(?:VAT|TVA)\\s*(?:No|#)?\\s*:?\\s*([A-Z]{2}[A-Z0-9]+)",
+        "zone": {"x": 50, "y": -75, "width": 300, "height": 30}
+      },
+      "total_ht": {
+        "type": "regex",
+        "pattern": "(?:Subtotal|Total before tax)\\s*:?\\s*€?\\s*([\\d,]+\\.\\d{2})",
+        "zone": {"x": 410, "y": -170, "width": 210, "height": 30}
+      },
+      "total_tva": {
+        "type": "regex",
+        "pattern": "(?:VAT|Tax Total)\\s*:?\\s*€?\\s*([\\d,]+\\.\\d{2})",
+        "zone": {"x": 410, "y": -135, "width": 210, "height": 30}
+      },
+      "total_ttc": {
+        "type": "regex",
+        "pattern": "(?:Total|Invoice Total|Amount Due)\\s*:?\\s*€?\\s*([\\d,]+\\.\\d{2})",
+        "zone": {"x": 410, "y": -95, "width": 210, "height": 42}
+      },
+      "shipping_fees_ht": {
+        "type": "regex",
+        "pattern": "(?:Shipping|Freight)\\s*:?\\s*€?\\s*([\\d,]+\\.\\d{2})",
+        "zone": {"x": 410, "y": -205, "width": 210, "height": 30}
+      },
+      "total_discount_ht": {
+        "type": "regex",
+        "pattern": "(?:Discount|Remise)\\s*:?\\s*€?\\s*([\\d,]+\\.\\d{2})",
+        "zone": {"x": 410, "y": -235, "width": 210, "height": 30}
+      }
+    },
+    "table": {
+      "start_y": 355,
+      "columns": [
+        {"name": "line_number", "x": 15, "width": 35},
+        {"name": "supplier_ref", "x": 60, "width": 105},
+        {"name": "description", "x": 175, "width": 255},
+        {"name": "quantity_invoiced", "x": 440, "width": 60},
+        {"name": "unit_price_ht", "x": 510, "width": 73},
+        {"name": "vat_rate", "x": 593, "width": 47},
+        {"name": "total_ht", "x": 650, "width": 75}
+      ]
+    }
+  }
+}

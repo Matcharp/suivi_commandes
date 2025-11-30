@@ -1,0 +1,119 @@
+{
+  "supplier_id": 1,
+  "supplier_name": "Bruneau",
+  "delivery_note": {
+    "patterns": {
+      "delivery_number": {
+        "type": "regex",
+        "pattern": "BL\\s*(?:n°|N°|No)?\\s*:?\\s*([A-Z0-9-]+)",
+        "zone": {"x": 450, "y": 120, "width": 200, "height": 30}
+      },
+      "delivery_date": {
+        "type": "regex",
+        "pattern": "(?:Date|DATE)\\s*:?\\s*(\\d{2}[/-]\\d{2}[/-]\\d{4})",
+        "zone": {"x": 450, "y": 140, "width": 150, "height": 30}
+      },
+      "order_ref": {
+        "type": "regex",
+        "pattern": "(?:Commande|CMD|ORDER)\\s*(?:n°|No)?\\s*:?\\s*([A-Z0-9-]+)",
+        "zone": {"x": 50, "y": 200, "width": 300, "height": 50}
+      },
+      "carrier_name": {
+        "type": "regex",
+        "pattern": "(?:Transporteur|Carrier)\\s*:?\\s*([A-Za-z\\s]+)",
+        "zone": {"x": 50, "y": 250, "width": 300, "height": 30}
+      },
+      "tour_number": {
+        "type": "regex",
+        "pattern": "(?:Tournée|Tour)\\s*(?:n°|No)?\\s*:?\\s*([A-Z0-9-]+)",
+        "zone": {"x": 50, "y": 280, "width": 200, "height": 30}
+      },
+      "nb_colis": {
+        "type": "regex",
+        "pattern": "(?:Colis|Packages)\\s*:?\\s*(\\d+)",
+        "zone": {"x": 400, "y": 250, "width": 200, "height": 30}
+      }
+    },
+    "table": {
+      "start_y": 300,
+      "columns": [
+        {"name": "line_number", "x": 20, "width": 40},
+        {"name": "supplier_ref", "x": 70, "width": 120},
+        {"name": "description", "x": 200, "width": 300},
+        {"name": "quantity_delivered", "x": 510, "width": 80},
+        {"name": "unit", "x": 600, "width": 60}
+      ]
+    }
+  },
+  "invoice": {
+    "patterns": {
+      "invoice_number": {
+        "type": "regex",
+        "pattern": "(?:Facture|FACTURE|Invoice)\\s*(?:n°|N°|No)?\\s*:?\\s*([A-Z0-9-]+)",
+        "zone": {"x": 400, "y": 100, "width": 200, "height": 40}
+      },
+      "invoice_date": {
+        "type": "regex",
+        "pattern": "(?:Date|DATE)\\s*:?\\s*(\\d{2}[/-]\\d{2}[/-]\\d{4})",
+        "zone": {"x": 400, "y": 150, "width": 200, "height": 30}
+      },
+      "due_date": {
+        "type": "regex",
+        "pattern": "(?:Échéance|Due date|Date limite)\\s*:?\\s*(\\d{2}[/-]\\d{2}[/-]\\d{4})",
+        "zone": {"x": 400, "y": 180, "width": 200, "height": 30}
+      },
+      "order_ref": {
+        "type": "regex",
+        "pattern": "(?:Commande|CMD)\\s*(?:n°)?\\s*:?\\s*([A-Z0-9-]+)",
+        "zone": {"x": 50, "y": 200, "width": 300, "height": 40}
+      },
+      "customer_ref": {
+        "type": "regex",
+        "pattern": "(?:Client|Customer)\\s*(?:n°|ref)?\\s*:?\\s*([A-Z0-9-]+)",
+        "zone": {"x": 50, "y": 240, "width": 300, "height": 30}
+      },
+      "iban": {
+        "type": "regex",
+        "pattern": "(?:IBAN)\\s*:?\\s*([A-Z]{2}\\d{2}[A-Z0-9\\s]+)",
+        "zone": {"x": 50, "y": -150, "width": 400, "height": 30}
+      },
+      "bic": {
+        "type": "regex",
+        "pattern": "(?:BIC|SWIFT)\\s*:?\\s*([A-Z0-9]{8,11})",
+        "zone": {"x": 50, "y": -120, "width": 300, "height": 30}
+      },
+      "siret": {
+        "type": "regex",
+        "pattern": "(?:SIRET)\\s*:?\\s*(\\d{14})",
+        "zone": {"x": 50, "y": -90, "width": 300, "height": 30}
+      },
+      "total_ht": {
+        "type": "regex",
+        "pattern": "(?:Total\\s*HT|TOTAL HT)\\s*:?\\s*([\\d\\s,]+\\.?\\d*)\\s*€?",
+        "zone": {"x": 400, "y": -150, "width": 200, "height": 30}
+      },
+      "total_tva": {
+        "type": "regex",
+        "pattern": "(?:Total\\s*TVA|TOTAL TVA)\\s*:?\\s*([\\d\\s,]+\\.?\\d*)\\s*€?",
+        "zone": {"x": 400, "y": -120, "width": 200, "height": 30}
+      },
+      "total_ttc": {
+        "type": "regex",
+        "pattern": "(?:Total\\s*TTC|TOTAL TTC|Net à payer)\\s*:?\\s*([\\d\\s,]+\\.?\\d*)\\s*€?",
+        "zone": {"x": 400, "y": -80, "width": 200, "height": 40}
+      }
+    },
+    "table": {
+      "start_y": 350,
+      "columns": [
+        {"name": "line_number", "x": 20, "width": 40},
+        {"name": "supplier_ref", "x": 70, "width": 120},
+        {"name": "description", "x": 200, "width": 250},
+        {"name": "quantity_invoiced", "x": 460, "width": 60},
+        {"name": "unit_price_ht", "x": 530, "width": 70},
+        {"name": "vat_rate", "x": 610, "width": 50},
+        {"name": "total_ht", "x": 670, "width": 70}
+      ]
+    }
+  }
+}
